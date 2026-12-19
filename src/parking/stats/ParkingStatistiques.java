@@ -12,9 +12,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Statistiques du parking, calculées uniquement avec l'API Stream.
+ * Statistiques du parking, calculées uniquement avec l'API Stream (zéro boucle for/while).
  *
- * <p><b>👤 Responsable : Nawal</b> (étape 3).
+ * <p><b>👤 Responsable : Manar</b> (étape 3 — sur {@code main} après Nada).
  * Données sources : {@code parking.getPlaces()} et {@code parking.getTickets()}.
  */
 public class ParkingStatistiques {
@@ -25,51 +25,51 @@ public class ParkingStatistiques {
         this.parking = parking;
     }
 
-    /** Toutes les places libres. */
+    /** Toutes les places actuellement libres. */
     public List<Place> placesLibres() {
-        // TODO (Nawal) : stream().filter(Place::estLibre).collect(...)
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : parking.getPlaces().stream().filter(Place::estLibre).collect(Collectors.toList())
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 
-    /** Nombre de places libres par type (groupingBy + counting). */
+    /** Nombre de places libres par type (Collectors.groupingBy + Collectors.counting). */
     public Map<TypeVehicule, Long> placesLibresParType() {
-        // TODO (Nawal)
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : filtrer Place::estLibre puis groupingBy(Place::getType, counting())
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 
     /** Somme des montants des tickets clôturés. */
     public double recetteTotale() {
-        // TODO (Nawal) : filter(!estEnCours).mapToDouble(Ticket::getMontant).sum()
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : filtrer t -> !t.estEnCours() puis mapToDouble(Ticket::getMontant).sum()
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 
-    /** Recette par type de véhicule (groupingBy + summingDouble). */
+    /** Recette par type de véhicule (Collectors.groupingBy + Collectors.summingDouble). */
     public Map<TypeVehicule, Double> recetteParType() {
-        // TODO (Nawal)
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : sur les tickets clôturés, groupingBy(t -> t.getVehicule().getType(), summingDouble(Ticket::getMontant))
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 
     /** Véhicules actuellement garés d'un type donné. */
     public List<Vehicule> vehiculesParType(TypeVehicule type) {
-        // TODO (Nawal) : tickets en cours -> map(Ticket::getVehicule) -> filter(type)
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : tickets en cours (Ticket::estEnCours) -> map(Ticket::getVehicule) -> filter(v -> v.getType() == type)
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 
-    /** Véhicules garés depuis plus longtemps que {@code duree}. */
+    /** Véhicules actuellement garés depuis plus longtemps que {@code duree}. */
     public List<Vehicule> vehiculesGaresDepuisPlusDe(Duration duree) {
-        // TODO (Nawal)
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : tickets en cours -> filter(t -> t.getDuree().compareTo(duree) > 0) -> map(Ticket::getVehicule)
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 
-    /** Ticket avec le stationnement le plus long (max + Comparator). */
+    /** Ticket ayant la plus longue durée de stationnement (max + Comparator.comparing). */
     public Optional<Ticket> stationnementLePlusLong() {
-        // TODO (Nawal)
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : parking.getTickets().stream().max(Comparator.comparing(Ticket::getDuree))
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 
-    /** Pourcentage de places occupées (0 à 100). */
+    /** Pourcentage de places occupées (0.0 à 100.0 ; retourne 0.0 si aucune place). */
     public double tauxOccupation() {
-        // TODO (Nawal)
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        // TODO (Manar) : compter les places non libres via stream().filter(p -> !p.estLibre()).count()
+        throw new UnsupportedOperationException("À implémenter par Manar");
     }
 }

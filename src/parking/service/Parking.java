@@ -19,7 +19,7 @@ import java.util.List;
  * <p><b>👤 Sophia</b> (étape 5) : rendre {@code entrer} / {@code sortir} thread-safe
  * (synchronized, puis ReentrantLock, wait/notifyAll quand le parking est plein).
  *
- * ⚠ Ne pas changer les signatures publiques : Nawal et Manar s'appuient dessus.
+ * ⚠ Ne pas changer les signatures publiques : Manar et Nawal s'appuient dessus.
  */
 public class Parking {
 
@@ -45,9 +45,12 @@ public class Parking {
      * @throws ParkingPleinException s'il n'y a aucune place libre pour ce type
      */
     public Ticket entrer(Vehicule vehicule) throws ParkingPleinException {
-        // TODO (Nada) : chercher une place qui peutAccueillir(vehicule),
-        //  l'occuper, créer un Ticket, l'ajouter à la liste, le retourner.
-        //  Si aucune place : throw new ParkingPleinException(vehicule.getType());
+        // TODO (Nada) :
+        //  1. Vérifier que vehicule != null (sinon IllegalArgumentException)
+        //     et qu'il n'a pas déjà un ticket en cours dans le parking.
+        //  2. Chercher la première place où place.peutAccueillir(vehicule) est true.
+        //  3. Si aucune place libre : throw new ParkingPleinException(vehicule.getType());
+        //  4. Occuper la place, créer un Ticket(vehicule, place), l'ajouter à tickets et le retourner.
         throw new UnsupportedOperationException("À implémenter par Nada");
     }
 
@@ -57,8 +60,13 @@ public class Parking {
      * @throws VehiculeIntrouvableException si le véhicule n'a pas de ticket en cours
      */
     public double sortir(String immatriculation) throws VehiculeIntrouvableException {
-        // TODO (Nada) : trouver le ticket en cours de ce véhicule, calculer le tarif,
-        //  ticket.cloturer(LocalDateTime.now(), montant), libérer la place, retourner le montant.
+        // TODO (Nada) :
+        //  1. Normaliser immatriculation (trim().toUpperCase()).
+        //  2. Chercher le ticket en cours (ticket.estEnCours()) pour cette immatriculation.
+        //     Si absent : throw new VehiculeIntrouvableException(immatriculation);
+        //  3. LocalDateTime sortie = LocalDateTime.now();
+        //     Calculer la durée entre ticket.getHeureEntree() et sortie, puis calculerTarif(...).
+        //  4. ticket.cloturer(sortie, montant), ticket.getPlace().liberer(), retourner montant.
         throw new UnsupportedOperationException("À implémenter par Nada");
     }
 
@@ -67,7 +75,9 @@ public class Parking {
      * Règle proposée : toute heure entamée est due (minimum 1 heure).
      */
     public double calculerTarif(Duration duree, TypeVehicule type) {
-        // TODO (Nada) : appliquer la règle de tarification
+        // TODO (Nada) : toute heure entamée est due (minimum 1 heure) :
+        //  long heures = Math.max(1, (long) Math.ceil(duree.toMinutes() / 60.0));
+        //  return heures * type.getTarifHoraire();
         throw new UnsupportedOperationException("À implémenter par Nada");
     }
 
@@ -77,7 +87,8 @@ public class Parking {
         places.forEach(System.out::println);
     }
 
-    // ---- Accesseurs en lecture seule (utilisés par les Streams de Nawal) ----
+    // ---- Accesseurs en lecture seule (utilisés par les Streams de Manar) ----
+    // TODO (Sophia - étape 5) : retourner une copie défensive sous verrou pour éviter ConcurrentModificationException
 
     public String getNom() {
         return nom;
