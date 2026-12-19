@@ -1,0 +1,46 @@
+package parking;
+
+import parking.model.Camion;
+import parking.model.Moto;
+import parking.model.Place;
+import parking.model.TypeVehicule;
+import parking.model.Vehicule;
+import parking.model.Voiture;
+import parking.service.Parking;
+
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Point d'entrée du programme.
+ * Pour l'instant : démonstration du modèle (étape 1).
+ * Étape finale : menu console (simulation, statistiques, état du parking).
+ */
+public class Main {
+
+    public static void main(String[] args) {
+        Parking parking = new Parking("Parking EMSI");
+        parking.ajouterPlaces(TypeVehicule.MOTO, 2);
+        parking.ajouterPlaces(TypeVehicule.VOITURE, 5);
+        parking.ajouterPlaces(TypeVehicule.CAMION, 1);
+
+        List<Vehicule> vehicules = Arrays.asList(
+                new Voiture("12345-A-6"),
+                new Moto("777-B-1"),
+                new Camion("9999-C-3")
+        );
+
+        // Test manuel du modèle (sans la logique de Nada)
+        Place p = parking.getPlaces().get(2); // une place VOITURE
+        System.out.println("Peut accueillir " + vehicules.get(0) + " ? " + p.peutAccueillir(vehicules.get(0)));
+        System.out.println("Peut accueillir " + vehicules.get(1) + " ? " + p.peutAccueillir(vehicules.get(1)));
+
+        parking.afficherEtat();
+
+        // TODO (étapes suivantes) :
+        //  - Nada   : parking.entrer(...) / parking.sortir(...)
+        //  - Nawal  : new ParkingStatistiques(parking)...
+        //  - Manar  : new SimulationParking(parking).lancer(vehicules, 4)
+        //  - Moi    : menu console final
+    }
+}
