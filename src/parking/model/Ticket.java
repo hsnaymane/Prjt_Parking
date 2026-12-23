@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/*
+/**
  * Ticket délivré à l'entrée d'un véhicule, clôturé à sa sortie.
  */
 public class Ticket {

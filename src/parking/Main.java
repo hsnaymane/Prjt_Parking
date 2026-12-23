@@ -39,8 +39,9 @@ public class Main {
 
         // TODO (étapes suivantes) :
         //  - Nada   : parking.entrer(...) / parking.sortir(...)
-        //  - Nawal  : new ParkingStatistiques(parking)...
-        //  - Manar  : new SimulationParking(parking).lancer(vehicules, 4)
+        //  - Manar  : new ParkingStatistiques(parking)...
+        //  - Nawal  : new SimulationParking(parking).lancer(vehicules, 4)
+        //  - Sophia : sécurisation thread-safe et attente sur parking plein
         //  - Moi    : menu console final
         
         // ===== Test de la partie de Nada =====
