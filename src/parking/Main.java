@@ -42,5 +42,22 @@ public class Main {
         //  - Nawal  : new ParkingStatistiques(parking)...
         //  - Manar  : new SimulationParking(parking).lancer(vehicules, 4)
         //  - Moi    : menu console final
+        
+        // ===== Test de la partie de Nada =====
+        /*
+        try {
+            parking.entrer(vehicules.get(0));
+            parking.entrer(vehicules.get(1));
+            parking.entrer(vehicules.get(2));
+            parking.afficherEtat();
+
+            System.out.println("Montant : " + parking.sortir("777-B-1") + " DH");
+            parking.afficherEtat();
+
+            parking.sortir("0000"); // véhicule introuvable
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+        */
     }
 }

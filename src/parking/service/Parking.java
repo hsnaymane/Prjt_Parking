@@ -8,6 +8,7 @@ import parking.model.TypeVehicule;
 import parking.model.Vehicule;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -15,7 +16,7 @@ import java.util.List;
 /**
  * Logique métier du parking.
  *
- * <p><b>👤 Responsable : Nada</b> (étape 2) : implémenter les méthodes marquées TODO.
+ * <p><b>👤 Responsable : Nada</b> (étape 2).
  * <p><b>👤 Sophia</b> (étape 5) : rendre {@code entrer} / {@code sortir} thread-safe
  * (synchronized, puis ReentrantLock, wait/notifyAll quand le parking est plein).
  *
@@ -45,10 +46,30 @@ public class Parking {
      * @throws ParkingPleinException s'il n'y a aucune place libre pour ce type
      */
     public Ticket entrer(Vehicule vehicule) throws ParkingPleinException {
-        // TODO (Nada) : chercher une place qui peutAccueillir(vehicule),
-        //  l'occuper, créer un Ticket, l'ajouter à la liste, le retourner.
-        //  Si aucune place : throw new ParkingPleinException(vehicule.getType());
-        throw new UnsupportedOperationException("À implémenter par Nada");
+        if (vehicule == null) {
+            throw new IllegalArgumentException("Véhicule obligatoire");
+        }
+
+        // Le véhicule ne doit pas être déjà garé
+        boolean dejaPresent = tickets.stream()
+                .anyMatch(t -> t.estEnCours() && t.getVehicule().equals(vehicule));
+        if (dejaPresent) {
+            throw new IllegalStateException("Véhicule déjà dans le parking");
+        }
+
+        // Première place libre du bon type
+        Place place = places.stream()
+                .filter(p -> p.peutAccueillir(vehicule))
+                .findFirst()
+                .orElse(null);
+        if (place == null) {
+            throw new ParkingPleinException(vehicule.getType());
+        }
+
+        place.occuper(vehicule);
+        Ticket ticket = new Ticket(vehicule, place);
+        tickets.add(ticket);
+        return ticket;
     }
 
     /**
@@ -57,18 +78,32 @@ public class Parking {
      * @throws VehiculeIntrouvableException si le véhicule n'a pas de ticket en cours
      */
     public double sortir(String immatriculation) throws VehiculeIntrouvableException {
-        // TODO (Nada) : trouver le ticket en cours de ce véhicule, calculer le tarif,
-        //  ticket.cloturer(LocalDateTime.now(), montant), libérer la place, retourner le montant.
-        throw new UnsupportedOperationException("À implémenter par Nada");
+        String immat = immatriculation.trim().toUpperCase();
+
+        Ticket ticket = tickets.stream()
+                .filter(t -> t.estEnCours() && t.getVehicule().getImmatriculation().equals(immat))
+                .findFirst()
+                .orElse(null);
+        if (ticket == null) {
+            throw new VehiculeIntrouvableException(immatriculation);
+        }
+
+        LocalDateTime heureSortie = LocalDateTime.now();
+        Duration duree = Duration.between(ticket.getHeureEntree(), heureSortie);
+        double montant = calculerTarif(duree, ticket.getVehicule().getType());
+
+        ticket.cloturer(heureSortie, montant);
+        ticket.getPlace().liberer();
+        return montant;
     }
 
     /**
      * Calcule le prix d'un stationnement.
-     * Règle proposée : toute heure entamée est due (minimum 1 heure).
+     * Toute heure entamée est due (minimum 1 heure).
      */
     public double calculerTarif(Duration duree, TypeVehicule type) {
-        // TODO (Nada) : appliquer la règle de tarification
-        throw new UnsupportedOperationException("À implémenter par Nada");
+        long heures = Math.max(1, (long) Math.ceil(duree.toMinutes() / 60.0));
+        return heures * type.getTarifHoraire();
     }
 
     /** Affiche l'état de toutes les places dans la console. */
@@ -77,7 +112,7 @@ public class Parking {
         places.forEach(System.out::println);
     }
 
-    // ---- Accesseurs en lecture seule (utilisés par les Streams de Nawal) ----
+    // ---- Accesseurs en lecture seule (utilisés par les Streams) ----
 
     public String getNom() {
         return nom;
