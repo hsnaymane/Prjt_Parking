@@ -10,6 +10,7 @@ import parking.service.Parking;
 
 import java.util.Arrays;
 import java.util.List;
+import parking.stats.ParkingStatistiques; //partie manar
 
 /**
  * Point d'entrée du programme.
@@ -56,6 +57,27 @@ public class Main {
             parking.afficherEtat();
 
             parking.sortir("0000"); // véhicule introuvable
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+        */
+        
+        /*
+        // ===== Test de la partie de Manar (Streams & Statistiques) =====
+        try {
+            parking.entrer(vehicules.get(0));
+            parking.entrer(vehicules.get(1));
+            parking.entrer(vehicules.get(2));
+            parking.sortir("777-B-1");
+
+            ParkingStatistiques stats = new ParkingStatistiques(parking);
+            stats.afficherStatistiques();
+
+            System.out.println("Places libres : " + stats.placesLibres());
+            System.out.println("Voitures garées : "
+                    + stats.vehiculesParType(TypeVehicule.VOITURE));
+            System.out.println("Garés depuis plus d'une heure : "
+                    + stats.vehiculesGaresDepuisPlusDe(java.time.Duration.ofHours(1)));
         } catch (Exception e) {
             System.out.println(e.getMessage());
         }
