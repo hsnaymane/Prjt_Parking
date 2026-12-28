@@ -13,6 +13,9 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public class VehiculeTask implements Runnable {
 
+    /** Attente maximale à la barrière quand le parking est plein (en ms). */
+    private static final long ATTENTE_MAX_MS = 30_000;
+
     private final Parking parking;
     private final Vehicule vehicule;
 
@@ -38,7 +41,7 @@ public class VehiculeTask implements Runnable {
     double stationner() throws ParkingException, InterruptedException {
         String nomThread = Thread.currentThread().getName();
 
-        Ticket t = parking.entrer(vehicule);
+        Ticket t = parking.entrerAvecAttente(vehicule, ATTENTE_MAX_MS);
         System.out.println("[" + nomThread + "] " + vehicule + " entre, place " + t.getPlace().getNumero());
 
         Thread.sleep(ThreadLocalRandom.current().nextInt(300, 1501));
