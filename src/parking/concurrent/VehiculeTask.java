@@ -1,8 +1,11 @@
 package parking.concurrent;
 
+import parking.exception.ParkingException;
+import parking.model.Ticket;
 import parking.model.Vehicule;
 import parking.service.Parking;
 
+import java.util.concurrent.ThreadLocalRandom;
 /**
  * Tâche exécutée par un thread : un véhicule entre, stationne un temps aléatoire, puis sort.
  *
@@ -20,12 +23,28 @@ public class VehiculeTask implements Runnable {
 
     @Override
     public void run() {
-        // TODO (Nawal) :
-        //  1. Récupérer Thread.currentThread().getName() pour préfixer les affichages console.
-        //  2. Appeler parking.entrer(vehicule) et afficher le ticket + la place obtenue.
-        //  3. Thread.sleep(durée aléatoire entre 300 et 1500 ms avec ThreadLocalRandom) pour simuler le stationnement.
-        //  4. Appeler parking.sortir(vehicule.getImmatriculation()) et afficher le montant payé.
-        //  5. Gérer ParkingException (ex. parking plein) et InterruptedException (Thread.currentThread().interrupt()).
-        throw new UnsupportedOperationException("À implémenter par Nawal");
+        String nomThread = Thread.currentThread().getName();
+        try {
+            stationner();
+        } catch (ParkingException e) {
+            System.out.println("[" + nomThread + "] " + vehicule + " refusé : " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt(); // on restaure le statut d'interruption
+            System.out.println("[" + nomThread + "] " + vehicule + " interrompu");
+        }
+    }
+    
+ // Le véhicule entre, attend, sort, et on renvoie le montant payé
+    double stationner() throws ParkingException, InterruptedException {
+        String nomThread = Thread.currentThread().getName();
+
+        Ticket t = parking.entrer(vehicule);
+        System.out.println("[" + nomThread + "] " + vehicule + " entre, place " + t.getPlace().getNumero());
+
+        Thread.sleep(ThreadLocalRandom.current().nextInt(300, 1501));
+
+        double montant = parking.sortir(vehicule.getImmatriculation());
+        System.out.println("[" + nomThread + "] " + vehicule + " sort, payé " + montant + " DH");
+        return montant;
     }
 }

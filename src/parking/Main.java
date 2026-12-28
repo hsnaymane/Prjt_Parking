@@ -1,6 +1,7 @@
 package parking;
 
 import parking.model.Camion;
+
 import parking.model.Moto;
 import parking.model.Place;
 import parking.model.TypeVehicule;
@@ -11,6 +12,7 @@ import parking.service.Parking;
 import java.util.Arrays;
 import java.util.List;
 import parking.stats.ParkingStatistiques; //partie manar
+import parking.concurrent.SimulationParking; //partie nawal
 
 /**
  * Point d'entrée du programme.
@@ -19,7 +21,7 @@ import parking.stats.ParkingStatistiques; //partie manar
  */
 public class Main {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         Parking parking = new Parking("Parking EMSI");
         parking.ajouterPlaces(TypeVehicule.MOTO, 2);
         parking.ajouterPlaces(TypeVehicule.VOITURE, 5);
@@ -82,5 +84,18 @@ public class Main {
             System.out.println(e.getMessage());
         }
         */
+        
+        /*
+        // ===== Test de la partie de Nawal (Threads & Simulation) =====
+        Parking petitParking = new Parking("Test threads");
+        petitParking.ajouterPlaces(TypeVehicule.MOTO, 1);
+        petitParking.ajouterPlaces(TypeVehicule.VOITURE, 3);
+        petitParking.ajouterPlaces(TypeVehicule.CAMION, 1);
+
+        SimulationParking simulation = new SimulationParking(petitParking);
+        simulation.lancer(simulation.genererFlotte(15), 8);
+        petitParking.afficherEtat();
+        */
+        
     }
 }
