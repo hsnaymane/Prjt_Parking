@@ -15,8 +15,8 @@ public class Ticket {
     private final Vehicule vehicule;
     private final Place place;
     private final LocalDateTime heureEntree;
-    private LocalDateTime heureSortie; // null tant que le véhicule est dans le parking
-    private double montant;
+    private volatile LocalDateTime heureSortie; // null tant que le véhicule est dans le parking
+    private volatile double montant;
 
     public Ticket(Vehicule vehicule, Place place) {
         this(vehicule, place, LocalDateTime.now());

@@ -15,17 +15,17 @@ Le projet met en pratique :
 
 ## 👥 Équipe, ordre de passage et répartition
 
-| Ordre | Membre | Partie | Fichiers autorisés (sur `main`) | Détail de la tâche |
-|---|---|---|---|---|
-| **1** | **Chef de projet** | Modèle POO & Exceptions | `model/*`, `exception/*` ✅ | [Voir détails](#-étape-1--6--chef-de-projet-modèle--intégration-finale) |
-| **2** | **Nada** | Logique métier du parking | `service/Parking.java` | [Voir détails](#-étape-2--nada--logique-métier-parking-mono-thread) |
-| **3** | **Manar** | **Streams** & Statistiques | `stats/ParkingStatistiques.java` | [Voir détails](#-étape-3--manar--api-streams--statistiques) |
-| **4** | **Nawal** | **Threads** & Simulation | `concurrent/VehiculeTask.java`, `SimulationParking.java` | [Voir détails](#-étape-4--nawal--threads--simulation-concurrente) |
-| **5** | **Sophia** | **Synchronisation** | `service/Parking.java` (sécurisation multi-thread) | [Voir détails](#-étape-5--sophia--synchronisation--sécurité-thread-safe) |
-| **6** | **Chef de projet** | Menu console & Intégration | `Main.java`, `README.md` | [Voir détails](#-étape-1--6--chef-de-projet-modèle--intégration-finale) |
+| Ordre | Membre | Partie | Fichiers autorisés (sur `main`) | Statut | Détail de la tâche |
+|---|---|---|---|---|---|
+| **1** | **Chef de projet** | Modèle POO & Exceptions | `model/*`, `exception/*` | ✅ Terminé | [Voir détails](#-étape-1--6--chef-de-projet-modèle--intégration-finale) |
+| **2** | **Nada** | Logique métier du parking | `service/Parking.java` | ✅ Terminé | [Voir détails](#-étape-2--nada--logique-métier-parking-mono-thread) |
+| **3** | **Manar** | **Streams** & Statistiques | `stats/ParkingStatistiques.java` | ✅ Terminé | [Voir détails](#-étape-3--manar--api-streams--statistiques) |
+| **4** | **Nawal** | **Threads** & Simulation | `concurrent/VehiculeTask.java`, `SimulationParking.java` | ✅ Terminé | [Voir détails](#-étape-4--nawal--threads--simulation-concurrente) |
+| **5** | **Sophia** | **Synchronisation** | `service/Parking.java` (sécurisation multi-thread) | ✅ Terminé | [Voir détails](#-étape-5--sophia--synchronisation--sécurité-thread-safe) |
+| **6** | **Chef de projet** | Menu console & Intégration | `Main.java`, `README.md` | ✅ Terminé | [Voir détails](#-étape-1--6--chef-de-projet-modèle--intégration-finale) |
 
+> 📊 **Rapport de revue de code, d'intégration finale et explication détaillée du menu (`Main.java`) :** consultez **[RAPPORT_INTEGRATION.md](RAPPORT_INTEGRATION.md)**.  
 > **Branche unique :** Toute l'équipe travaille directement sur `main` en suivant la règle **`Pull` avant de coder → Coder uniquement ses fichiers → `Commit` → `Pull` → `Push`**.  
-> Les étapes 3 (**Manar**) et 4 (**Nawal**) touchent des fichiers 100 % séparés et peuvent avancer **en parallèle** une fois l'étape 2 poussée par Nada.  
 > 👉 **Guide clic par clic Eclipse & IntelliJ (Pull / Commit / Push sans erreur) :** cliquez sur l'onglet **Contributing** en haut (ou ouvrez [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ---

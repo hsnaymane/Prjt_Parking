@@ -10,7 +10,7 @@ public class Place {
 
     private final int numero;
     private final TypeVehicule type;
-    private Vehicule vehicule; // null si la place est libre
+    private volatile Vehicule vehicule; // null si la place est libre
 
     public Place(int numero, TypeVehicule type) {
         this.numero = numero;

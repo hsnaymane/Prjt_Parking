@@ -23,7 +23,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * <p><b>👤 Sophia</b> (étape 5) : {@code entrer} / {@code sortir} sont thread-safe
  * grâce à un ReentrantLock, et une Condition fait patienter les véhicules quand c'est plein.
  *
- * ⚠ Ne pas changer les signatures publiques : Nawal et Manar s'appuient dessus.
+ * ⚠ Ne pas changer les signatures publiques : Manar et Nawal s'appuient dessus.
  */
 public class Parking {
 
@@ -152,6 +152,9 @@ public class Parking {
      * @throws VehiculeIntrouvableException si le véhicule n'a pas de ticket en cours
      */
     public double sortir(String immatriculation) throws VehiculeIntrouvableException {
+        if (immatriculation == null || immatriculation.trim().isEmpty()) {
+            throw new IllegalArgumentException("Immatriculation obligatoire");
+        }
         String immat = immatriculation.trim().toUpperCase();
 
         verrou.lock();
@@ -182,7 +185,7 @@ public class Parking {
      * Toute heure entamée est due (minimum 1 heure).
      */
     public double calculerTarif(Duration duree, TypeVehicule type) {
-        long heures = Math.max(1, (long) Math.ceil(duree.toMinutes() / 60.0));
+        long heures = Math.max(1, (long) Math.ceil(duree.toSeconds() / 3600.0));
         return heures * type.getTarifHoraire();
     }
 

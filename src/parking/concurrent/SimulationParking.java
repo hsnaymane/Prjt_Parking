@@ -5,7 +5,6 @@ import parking.model.Moto;
 import parking.model.Vehicule;
 import parking.model.Voiture;
 import parking.service.Parking;
-import parking.service.Parking;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,12 +36,13 @@ public class SimulationParking {
      */
     public void lancer(List<Vehicule> vehicules, int nombreThreads) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(nombreThreads);
-
-        for (Vehicule v : vehicules) {
-            pool.execute(new VehiculeTask(parking, v));
+        try {
+            for (Vehicule v : vehicules) {
+                pool.execute(new VehiculeTask(parking, v));
+            }
+        } finally {
+            fermer(pool);
         }
-
-        fermer(pool);
         System.out.println("Fin de la simulation");
     }
     
@@ -50,24 +50,25 @@ public class SimulationParking {
     public double lancerAvecRecette(List<Vehicule> vehicules, int nombreThreads) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(nombreThreads);
         List<Future<Double>> resultats = new ArrayList<>();
-
-        for (Vehicule v : vehicules) {
-            VehiculeTask task = new VehiculeTask(parking, v);
-            Callable<Double> callable = () -> task.stationner();
-            resultats.add(pool.submit(callable));
-        }
-
-        double total = 0;
-        for (Future<Double> resultat : resultats) {
-            try {
-                total += resultat.get(); // attend la fin de la tâche
-            } catch (ExecutionException e) {
-                System.out.println("Véhicule non servi : " + e.getCause());
+        try {
+            for (Vehicule v : vehicules) {
+                VehiculeTask task = new VehiculeTask(parking, v);
+                Callable<Double> callable = () -> task.stationner();
+                resultats.add(pool.submit(callable));
             }
-        }
 
-        fermer(pool);
-        return total;
+            double total = 0;
+            for (Future<Double> resultat : resultats) {
+                try {
+                    total += resultat.get(); // attend la fin de la tâche
+                } catch (ExecutionException e) {
+                    System.out.println("Véhicule non servi : " + e.getCause());
+                }
+            }
+            return total;
+        } finally {
+            fermer(pool);
+        }
     }
     
     /** Crée un mélange de voitures, motos et camions avec des immatriculations uniques. */

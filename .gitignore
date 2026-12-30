@@ -1,0 +1,25 @@
+### IntelliJ IDEA ###
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+### Fichiers compilés ###
+*.class
+bin/
+target/
+build/
+
+### Eclipse ###
+.classpath
+.project
+.settings/
+
+### VS Code ###
+.vscode/
+
+### Système ###
+.DS_Store
+Thumbs.db
+desktop.ini

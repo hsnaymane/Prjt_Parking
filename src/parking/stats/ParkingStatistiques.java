@@ -88,11 +88,12 @@ public class ParkingStatistiques {
 
     /** Pourcentage de places occupées (0.0 à 100.0 ; retourne 0.0 si aucune place). */
     public double tauxOccupation() {
-        int total = parking.getPlaces().size();
+        List<Place> places = parking.getPlaces();
+        int total = places.size();
         if (total == 0) {
             return 0.0;
         }
-        long occupees = parking.getPlaces().stream()
+        long occupees = places.stream()
                 .filter(p -> !p.estLibre())
                 .count();
         return (occupees * 100.0) / total;
@@ -107,7 +108,7 @@ public class ParkingStatistiques {
             System.out.println("  " + type + " : " + nb);
         });
 
-        System.out.println("Taux d'occupation : " + tauxOccupation() + " %");
+        System.out.println(String.format("Taux d'occupation : %.1f %%", tauxOccupation()));
         System.out.println("Recette totale : " + recetteTotale() + " DH");
 
         recetteParType().forEach((type, montant) -> {
