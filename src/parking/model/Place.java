@@ -1,16 +1,16 @@
 package parking.model;
 
-/**
- * Une place de parking, réservée à un type de véhicule.
- * <p>
- * ⚠ Cette classe n'est PAS thread-safe : la protection contre la double
- * attribution est gérée dans {@code Parking} (partie Synchronisation).
- */
+import java.util.concurrent.locks.ReentrantLock;
+
+/** Une place de parking réservée à un type de véhicule, avec son propre verrou pour tryLock. */
 public class Place {
 
     private final int numero;
     private final TypeVehicule type;
+    // volatile : assure la visibilité mémoire immédiate entre threads (ex. interface et Streams)
     private volatile Vehicule vehicule; // null si la place est libre
+    // Verrou individuel de la place, utilisé avec tryLock() lors des réservations de groupe
+    private final ReentrantLock verrouPlace = new ReentrantLock();
 
     public Place(int numero, TypeVehicule type) {
         this.numero = numero;
@@ -27,6 +27,10 @@ public class Place {
 
     public Vehicule getVehicule() {
         return vehicule;
+    }
+
+    public ReentrantLock getVerrouPlace() {
+        return verrouPlace;
     }
 
     public boolean estLibre() {

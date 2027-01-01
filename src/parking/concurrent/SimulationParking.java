@@ -15,13 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Lance plusieurs véhicules en parallèle sur le même parking.
- *
- * <p><b>👤 Responsable : Nawal</b> (étape 4 — sur {@code main} après Nada).
- * Objectif bonus : montrer qu'AVANT la synchronisation de Sophia,
- * deux véhicules lancés en même temps peuvent obtenir la même place (race condition).
- */
+/** Lance plusieurs véhicules en parallèle avec un pool de threads. */
 public class SimulationParking {
 
     private final Parking parking;
@@ -30,10 +24,7 @@ public class SimulationParking {
         this.parking = parking;
     }
 
-    /**
-     * Exécute une {@link VehiculeTask} par véhicule avec un pool de threads
-     * et attend la fin de toutes les tâches.
-     */
+    /** Exécute une VehiculeTask par véhicule avec un pool fixe et attend la fin. */
     public void lancer(List<Vehicule> vehicules, int nombreThreads) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(nombreThreads);
         try {
@@ -41,26 +32,29 @@ public class SimulationParking {
                 pool.execute(new VehiculeTask(parking, v));
             }
         } finally {
+            // Garantie d'arrêt propre du pool même en cas d'erreur
             fermer(pool);
         }
         System.out.println("Fin de la simulation");
     }
-    
-    /** lance les véhicules et renvoie le total des montants payés */
+
+    /** Lance les véhicules en parallèle avec Callable/Future et retourne la recette totale. */
     public double lancerAvecRecette(List<Vehicule> vehicules, int nombreThreads) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(nombreThreads);
         List<Future<Double>> resultats = new ArrayList<>();
         try {
+            // Soumission des tâches : chaque Future représente un paiement futur
             for (Vehicule v : vehicules) {
                 VehiculeTask task = new VehiculeTask(parking, v);
                 Callable<Double> callable = () -> task.stationner();
                 resultats.add(pool.submit(callable));
             }
 
+            // Attente des résultats et cumul des recettes
             double total = 0;
             for (Future<Double> resultat : resultats) {
                 try {
-                    total += resultat.get(); // attend la fin de la tâche
+                    total += resultat.get(); // bloquant jusqu'à la sortie du véhicule
                 } catch (ExecutionException e) {
                     System.out.println("Véhicule non servi : " + e.getCause());
                 }
@@ -87,7 +81,7 @@ public class SimulationParking {
         return flotte;
     }
     
-    /** Refuse les nouvelles tâches puis attend la fin de celles déjà soumises. */
+    /** Refuse les nouvelles tâches puis attend proprement la fin de celles en cours. */
     private void fermer(ExecutorService pool) throws InterruptedException {
         pool.shutdown();
         if (!pool.awaitTermination(1, TimeUnit.MINUTES)) {

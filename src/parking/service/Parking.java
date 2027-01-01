@@ -11,56 +11,51 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
-/**
- * Logique métier du parking.
- *
- * <p><b>👤 Responsable : Nada</b> (étape 2).
- * <p><b>👤 Sophia</b> (étape 5) : {@code entrer} / {@code sortir} sont thread-safe
- * grâce à un ReentrantLock, et une Condition fait patienter les véhicules quand c'est plein.
- *
- * ⚠ Ne pas changer les signatures publiques : Manar et Nawal s'appuient dessus.
- */
+/** Logique du parking : places, tickets, tarification et synchronisation multi-threads. */
 public class Parking {
+
+    // === 1. Attributs et outils de synchronisation ===
 
     private final String nom;
     private final List<Place> places = new ArrayList<>();
     private final List<Ticket> tickets = new ArrayList<>(); // historique (en cours + clôturés)
 
     // Un seul thread à la fois peut lire ou modifier les places et les tickets.
-    // true = verrou équitable : le thread qui attend depuis le plus longtemps passe d'abord.
+    // true = verrou équitable (FIFO) : le thread qui attend le plus longtemps passe d'abord.
     private final ReentrantLock verrou = new ReentrantLock(true);
 
-    // "Salle d'attente" des véhicules quand il n'y a pas de place compatible.
+    // File d'attente logique des véhicules lorsqu'aucune place compatible n'est libre.
     private final Condition placeLiberee = verrou.newCondition();
 
     public Parking(String nom) {
         this.nom = nom;
     }
 
-    /** Crée {@code nombre} places du type donné (numérotées à la suite). */
+    /** Crée un nombre donné de places du type choisi, numérotées à la suite. */
     public void ajouterPlaces(TypeVehicule type, int nombre) {
         verrou.lock();
         try {
             for (int i = 0; i < nombre; i++) {
                 places.add(new Place(places.size() + 1, type));
             }
-            placeLiberee.signalAll(); // de nouvelles places sont disponibles
+            // Réveille les véhicules en attente car de nouvelles places viennent d'être créées
+            placeLiberee.signalAll();
         } finally {
             verrou.unlock();
         }
     }
 
-    /**
-     * Fait entrer un véhicule : trouve une place libre compatible, l'occupe,
-     * crée et enregistre un ticket.
-     *
-     * @throws ParkingPleinException s'il n'y a aucune place libre pour ce type
-     */
+    // === 2. Entrée individuelle (immédiate ou avec attente) ===
+
+    /** Fait entrer un véhicule immédiatement ou lève ParkingPleinException si c'est plein. */
     public Ticket entrer(Vehicule vehicule) throws ParkingPleinException {
         verrou.lock();
         try {
@@ -75,18 +70,12 @@ public class Parking {
         }
     }
 
-    /**
-     * Comme {@link #entrer}, mais si aucune place compatible n'est libre, le véhicule
-     * patiente à la barrière jusqu'à ce qu'une place se libère.
-     *
-     * @param timeoutMs attente maximale en millisecondes
-     * @throws ParkingPleinException si le délai est dépassé
-     * @throws InterruptedException  si le thread est interrompu pendant l'attente
-     */
+    /** Fait entrer un véhicule en attendant qu'une place se libère (jusqu'à timeoutMs). */
     public Ticket entrerAvecAttente(Vehicule vehicule, long timeoutMs)
             throws ParkingPleinException, InterruptedException {
         long tempsRestant = TimeUnit.MILLISECONDS.toNanos(timeoutMs);
 
+        // lockInterruptibly permet d'interrompre proprement un thread qui attend le verrou
         verrou.lockInterruptibly();
         try {
             verifierVehicule(vehicule);
@@ -96,12 +85,12 @@ public class Parking {
                         + vehicule + " patiente à la barrière...");
             }
 
-            // while et pas if : au réveil, un autre véhicule a pu prendre la place
+            // Boucle while (et jamais if) : au réveil, un autre véhicule a pu prendre la place
             while (place == null) {
                 if (tempsRestant <= 0) {
                     throw new ParkingPleinException(vehicule.getType());
                 }
-                // awaitNanos rend le verrou pendant l'attente, puis le reprend au réveil
+                // awaitNanos libère temporairement le verrou, dort, puis reprend le verrou au réveil
                 tempsRestant = placeLiberee.awaitNanos(tempsRestant);
                 verifierVehicule(vehicule);
                 place = chercherPlace(vehicule);
@@ -112,7 +101,152 @@ public class Parking {
         }
     }
 
+    // === 3. Réservation de groupe sans interblocage (tryLock) ===
+
+    /** Réserve un groupe de places sans deadlock avec tryLock (délai par défaut : 30 s). */
+    public List<Ticket> entrerGroupeAvecTryLock(String nomGroupe, List<Vehicule> groupe)
+            throws ParkingPleinException, InterruptedException {
+        return entrerGroupeAvecTryLock(nomGroupe, groupe, 30_000);
+    }
+
+    /** Réserve toutes les places d'un groupe avec tryLock ; relâche tout et réessaie si une manque. */
+    public List<Ticket> entrerGroupeAvecTryLock(String nomGroupe, List<Vehicule> groupe, long timeoutMs)
+            throws ParkingPleinException, InterruptedException {
+        validerListeGroupe(groupe);
+
+        verrou.lock();
+        try {
+            verifierCapaciteTotalePourGroupe(groupe);
+        } finally {
+            verrou.unlock();
+        }
+
+        long limite = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        int tentatives = 0;
+        boolean reussi = false;
+        List<Ticket> ticketsGroupe = new ArrayList<>(groupe.size());
+
+        while (!reussi) {
+            if (System.nanoTime() >= limite) {
+                throw new ParkingPleinException(groupe.get(0).getType());
+            }
+            tentatives++;
+            List<Place> prises = new ArrayList<>(groupe.size());
+
+            try {
+                // 1. On essaie de prendre les verrous des places une par une avec tryLock()
+                List<Place> instantane = getPlaces();
+                for (Vehicule v : groupe) {
+                    Place candidate = null;
+                    for (Place p : instantane) {
+                        if (!prises.contains(p) && p.peutAccueillir(v)) {
+                            if (p.getVerrouPlace().tryLock()) {
+                                if (p.peutAccueillir(v)) {
+                                    candidate = p;
+                                    prises.add(p);
+                                    break;
+                                } else {
+                                    p.getVerrouPlace().unlock();
+                                }
+                            }
+                        }
+                    }
+                    if (candidate == null) {
+                        break; // une place manque : on s'arrête et on relâche tout dans finally
+                    }
+                }
+
+                // 2. Si toutes les places du groupe sont obtenues : attribution atomique
+                if (prises.size() == groupe.size()) {
+                    verrou.lock();
+                    try {
+                        for (Vehicule v : groupe) {
+                            verifierVehicule(v);
+                        }
+                        if (prises.stream().allMatch(Place::estLibre)) {
+                            for (int i = 0; i < groupe.size(); i++) {
+                                ticketsGroupe.add(garer(groupe.get(i), prises.get(i)));
+                            }
+                            reussi = true;
+                        }
+                    } finally {
+                        verrou.unlock();
+                    }
+                }
+            } finally {
+                // 3. Relâcher systématiquement tous les verrous acquis (évite toute fuite de verrou)
+                for (Place p : prises) {
+                    if (p.getVerrouPlace().isHeldByCurrentThread()) {
+                        p.getVerrouPlace().unlock();
+                    }
+                }
+            }
+
+            // 4. Si échec : pause aléatoire (évite le livelock) avant de réessayer
+            if (!reussi) {
+                Thread.sleep(ThreadLocalRandom.current().nextInt(100, 300));
+            }
+        }
+
+        System.out.println("[" + nomGroupe + "] a obtenu ses " + groupe.size()
+                + " places après " + tentatives + " tentative(s) tryLock.");
+        return ticketsGroupe;
+    }
+
+    // === 4. Sortie, facturation et réveil des threads ===
+
+    /** Fait sortir tous les véhicules d'un groupe et retourne le montant total payé. */
+    public double sortirGroupe(List<Vehicule> groupe) throws VehiculeIntrouvableException {
+        if (groupe == null || groupe.isEmpty()) {
+            throw new IllegalArgumentException("Groupe vide");
+        }
+        verrou.lock();
+        try {
+            List<Ticket> ticketsASortir = new ArrayList<>(groupe.size());
+            for (Vehicule v : groupe) {
+                String immat = v.getImmatriculation();
+                Ticket ticket = tickets.stream()
+                        .filter(t -> t.estEnCours() && t.getVehicule().getImmatriculation().equals(immat))
+                        .findFirst()
+                        .orElse(null);
+                if (ticket == null) {
+                    throw new VehiculeIntrouvableException(immat);
+                }
+                ticketsASortir.add(ticket);
+            }
+
+            LocalDateTime heureSortie = LocalDateTime.now();
+            double total = 0.0;
+            for (Ticket ticket : ticketsASortir) {
+                Duration duree = Duration.between(ticket.getHeureEntree(), heureSortie);
+                double montant = calculerTarif(duree, ticket.getVehicule().getType());
+                ticket.cloturer(heureSortie, montant);
+                ticket.getPlace().liberer();
+                total += montant;
+            }
+            placeLiberee.signalAll();
+            return total;
+        } finally {
+            verrou.unlock();
+        }
+    }
+
     // ---- Méthodes internes : à appeler uniquement quand on a le verrou ----
+
+    private void validerListeGroupe(List<Vehicule> groupe) {
+        if (groupe == null || groupe.isEmpty()) {
+            throw new IllegalArgumentException("Le groupe doit contenir au moins un véhicule");
+        }
+        Set<Vehicule> uniques = new HashSet<>();
+        for (Vehicule v : groupe) {
+            if (v == null) {
+                throw new IllegalArgumentException("Véhicule null dans le groupe");
+            }
+            if (!uniques.add(v)) {
+                throw new IllegalArgumentException("Immatriculation en double dans le groupe : " + v);
+            }
+        }
+    }
 
     /** Le véhicule doit exister et ne pas être déjà garé. */
     private void verifierVehicule(Vehicule vehicule) {
@@ -134,6 +268,19 @@ public class Parking {
                 .orElse(null);
     }
 
+    /** Vérifie que le parking possède au total assez de places de chaque type pour ce groupe. */
+    private void verifierCapaciteTotalePourGroupe(List<Vehicule> groupe) throws ParkingPleinException {
+        for (TypeVehicule type : TypeVehicule.values()) {
+            long demandes = groupe.stream().filter(v -> v.getType() == type).count();
+            if (demandes > 0) {
+                long capaciteType = places.stream().filter(p -> p.getType() == type).count();
+                if (demandes > capaciteType) {
+                    throw new ParkingPleinException(type);
+                }
+            }
+        }
+    }
+
     /** Occupe la place et crée le ticket. */
     private Ticket garer(Vehicule vehicule, Place place) {
         // Sécurité anti-collision : ne doit jamais arriver grâce au verrou
@@ -146,11 +293,7 @@ public class Parking {
         return ticket;
     }
 
-    /**
-     * Fait sortir un véhicule : libère sa place, clôture le ticket et retourne le montant payé.
-     *
-     * @throws VehiculeIntrouvableException si le véhicule n'a pas de ticket en cours
-     */
+    /** Fait sortir un véhicule, libère sa place, clôture son ticket et retourne le montant. */
     public double sortir(String immatriculation) throws VehiculeIntrouvableException {
         if (immatriculation == null || immatriculation.trim().isEmpty()) {
             throw new IllegalArgumentException("Immatriculation obligatoire");
@@ -180,10 +323,7 @@ public class Parking {
         }
     }
 
-    /**
-     * Calcule le prix d'un stationnement.
-     * Toute heure entamée est due (minimum 1 heure).
-     */
+    /** Calcule le tarif : toute heure entamée est due (minimum 1 heure). */
     public double calculerTarif(Duration duree, TypeVehicule type) {
         long heures = Math.max(1, (long) Math.ceil(duree.toSeconds() / 3600.0));
         return heures * type.getTarifHoraire();
@@ -200,8 +340,9 @@ public class Parking {
         }
     }
 
-    // ---- Accesseurs en lecture seule (utilisés par les Streams) ----
-    // On renvoie une copie : les Streams peuvent la parcourir pendant la simulation.
+    // === 5. Accesseurs thread-safe (copies défensives) ===
+    // Renvoie une copie prise sous verrou : les Streams peuvent parcourir la liste
+    // pendant une simulation sans risquer de ConcurrentModificationException.
 
     public String getNom() {
         return nom;

@@ -1,5 +1,6 @@
 package parking.gui;
 
+import parking.Main;
 import parking.concurrent.SimulationParking;
 import parking.exception.ParkingException;
 import parking.exception.ParkingPleinException;
@@ -14,8 +15,8 @@ import parking.service.Parking;
 import parking.stats.ParkingStatistiques;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -28,10 +29,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -39,6 +40,8 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -48,15 +51,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
-/**
- * Interface graphique du parking (Swing).
- *
- * <p>Règle importante : Swing a UN seul thread pour l'affichage. Une attente dans ce
- * thread bloquerait la fenêtre. Les véhicules qui peuvent patienter tournent donc
- * dans d'autres threads ({@code pool}), et l'écran se met à jour avec un {@link Timer}.
- */
+/** Fenêtre principale Swing du parking (les attentes tournent en arrière-plan pour ne pas figer l'écran). */
 public class FenetreParking extends JFrame {
 
     private static final Color FOND = new Color(243, 244, 246);
@@ -72,11 +70,15 @@ public class FenetreParking extends JFrame {
     private final Parking parking;
     private final ParkingStatistiques stats;
     private final SimulationParking simulation;
+    private final AtomicInteger sequenceGroupe = new AtomicInteger(1);
+    private final Timer timerRafraichissement;
 
-    /** Véhicules à la barrière. Cette liste peut être lue et modifiée par plusieurs threads. */
+    // === 1. Composants de la fenêtre et outils de concurrence ===
+
+    /** Véhicules patientant à la barrière (liste thread-safe lue et modifiée en parallèle). */
     private final List<Vehicule> enAttente = new CopyOnWriteArrayList<>();
 
-    /** Un thread par véhicule. "Daemon" : ils s'arrêtent quand on ferme la fenêtre. */
+    /** Pool de threads daemon : exécutent les actions bloquantes sans bloquer l'interface. */
     private final ExecutorService pool = Executors.newCachedThreadPool(tache -> {
         Thread t = new Thread(tache);
         t.setDaemon(true);
@@ -92,19 +94,36 @@ public class FenetreParking extends JFrame {
     private final JLabel fileAttente = new JLabel();
     private final JTextArea journal = new JTextArea(8, 20);
 
+    // Commandes : entrée individuelle et simulation
     private final JComboBox<TypeVehicule> typeEntree = new JComboBox<>(TypeVehicule.values());
     private final JTextField immatriculation = new JTextField();
     private final JCheckBox attendre = new JCheckBox("Attendre si c'est plein (30 s)", true);
     private final JSpinner nbVehicules = new JSpinner(new SpinnerNumberModel(20, 1, 60, 1));
     private final JButton boutonSimulation = new JButton("Lancer la simulation");
+
+    // Commandes : réservation d'événement / groupe sans interblocage
+    private final JTextField nomGroupe = new JTextField("CONF");
+    private final JComboBox<TypeVehicule> typeGroupe = new JComboBox<>(TypeVehicule.values());
+    private final JSpinner tailleGroupe = new JSpinner(new SpinnerNumberModel(4, 2, 20, 1));
+    private final JButton boutonReserverGroupe = new JButton("Réserver groupe");
+    private final JButton boutonDemoConferences = new JButton("Démo 2 Conférences");
+
+    // Commandes : agrandir le parking
     private final JComboBox<TypeVehicule> typePlace = new JComboBox<>(TypeVehicule.values());
     private final JSpinner nbPlaces = new JSpinner(new SpinnerNumberModel(1, 1, 20, 1));
 
     public FenetreParking(Parking parking) {
+        this(parking, JFrame.EXIT_ON_CLOSE);
+    }
+
+    public FenetreParking(Parking parking, int operationFermeture) {
         super(parking.getNom());
         this.parking = parking;
         this.stats = new ParkingStatistiques(parking);
         this.simulation = new SimulationParking(parking);
+
+        typeEntree.setSelectedItem(TypeVehicule.VOITURE);
+        typeGroupe.setSelectedItem(TypeVehicule.VOITURE);
 
         JPanel contenu = new JPanel(new BorderLayout(18, 16));
         contenu.setBackground(FOND);
@@ -114,13 +133,21 @@ public class FenetreParking extends JFrame {
         contenu.add(creerCommandes(), BorderLayout.EAST);
         setContentPane(contenu);
 
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(960, 700));
-        setSize(1040, 800);
+        setDefaultCloseOperation(operationFermeture);
+        setMinimumSize(new Dimension(1000, 700));
+        setSize(1080, 820);
         setLocationRelativeTo(null);
 
         actualiser();
-        new Timer(RAFRAICHISSEMENT_MS, e -> actualiser()).start();
+        // Le Timer Swing s'exécute sur l'EDT toutes les 150 ms pour rafraîchir la grille et les compteurs
+        timerRafraichissement = new Timer(RAFRAICHISSEMENT_MS, e -> actualiser());
+        timerRafraichissement.start();
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                timerRafraichissement.stop();
+            }
+        });
         ecrire("Parking ouvert : " + parking.getPlaces().size() + " places.");
     }
 
@@ -194,24 +221,50 @@ public class FenetreParking extends JFrame {
         entrer.addActionListener(e -> entreeManuelle());
         immatriculation.addActionListener(e -> entreeManuelle()); // touche Entrée
         boutonSimulation.addActionListener(e -> lancerSimulation());
+        boutonReserverGroupe.addActionListener(e -> reserverGroupeManuel());
+        boutonDemoConferences.addActionListener(e -> lancerDemoDeuxConferences());
         JButton ajouter = new JButton("Ajouter au parking");
         ajouter.addActionListener(e -> ajouterPlaces());
 
+        JPanel ligneGroupe = new JPanel(new GridLayout(1, 2, 8, 0));
+        ligneGroupe.setOpaque(false);
+        ligneGroupe.add(typeGroupe);
+        ligneGroupe.add(tailleGroupe);
+
         JPanel p = new JPanel();
-        p.setOpaque(false);
+        p.setBackground(FOND);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setPreferredSize(new Dimension(250, 10));
+        p.setBorder(BorderFactory.createEmptyBorder(0, 2, 8, 10));
+
         empiler(p, sousTitre("Faire entrer un véhicule"), new JLabel("Type"), typeEntree,
                 new JLabel("Immatriculation (ex. 12345-A-6)"), immatriculation, attendre, entrer);
-        p.add(Box.createVerticalStrut(22));
-        empiler(p, sousTitre("Simulation"), new JLabel("Nombre de véhicules"), nbVehicules, boutonSimulation);
-        p.add(Box.createVerticalStrut(22));
+        p.add(Box.createVerticalStrut(18));
+
+        empiler(p, sousTitre("Simulation multi-threads"),
+                new JLabel("Nombre de véhicules"), nbVehicules, boutonSimulation);
+        p.add(Box.createVerticalStrut(18));
+
+        empiler(p, sousTitre("Événement / Groupe"),
+                new JLabel("Nom de l'événement"), nomGroupe,
+                new JLabel("Type & Nombre de places"), ligneGroupe,
+                boutonReserverGroupe, boutonDemoConferences);
+        p.add(Box.createVerticalStrut(18));
+
         empiler(p, sousTitre("Agrandir le parking"), new JLabel("Type de place"), typePlace,
                 new JLabel("Nombre de places"), nbPlaces, ajouter);
-        p.add(Box.createVerticalStrut(22));
-        empiler(p, new JLabel("<html>Pour faire sortir un véhicule,<br>cliquez sur sa place.</html>"));
+        p.add(Box.createVerticalStrut(16));
+
+        empiler(p, new JLabel("<html>Pour faire sortir un véhicule,<br>cliquez directement sur sa place.</html>"));
         p.add(Box.createVerticalGlue());
-        return p;
+
+        JScrollPane defilementCommandes = new JScrollPane(p,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        defilementCommandes.setBorder(BorderFactory.createEmptyBorder());
+        defilementCommandes.getViewport().setBackground(FOND);
+        defilementCommandes.getVerticalScrollBar().setUnitIncrement(16);
+        defilementCommandes.setPreferredSize(new Dimension(280, 10));
+        return defilementCommandes;
     }
 
     private void empiler(JPanel p, JComponent... elements) {
@@ -230,8 +283,9 @@ public class FenetreParking extends JFrame {
         return t;
     }
 
-    // ---- Actions des boutons ----
+    // === 2. Actions des boutons ===
 
+    /** Entrée manuelle d'un véhicule : immédiate (refus si plein) ou avec attente dans un thread. */
     private void entreeManuelle() {
         Vehicule v;
         try {
@@ -281,6 +335,128 @@ public class FenetreParking extends JFrame {
         return false;
     }
 
+    /** Réserve un lot complet de places pour un événement sans bloquer de places partielles. */
+    private void reserverGroupeManuel() {
+        String prefixe = nomGroupe.getText().trim().toUpperCase();
+        if (prefixe.isEmpty()) {
+            prefixe = "CONF";
+        }
+        TypeVehicule type = (TypeVehicule) typeGroupe.getSelectedItem();
+        int taille = (Integer) tailleGroupe.getValue();
+        int numLot = sequenceGroupe.getAndIncrement();
+        String etiquette = prefixe + "-" + numLot;
+        List<Vehicule> groupe = creerFlotteGroupe(etiquette, type, taille);
+
+        ecrire(etiquette + " demande " + taille + " places " + type + "...");
+        pool.execute(() -> {
+            long debut = System.nanoTime();
+            enAttente.addAll(groupe);
+            try {
+                // Appelle entrerGroupeAvecTryLock() : relâche tout si toutes les places ne sont pas libres
+                List<Ticket> tickets = parking.entrerGroupeAvecTryLock(etiquette, groupe, ATTENTE_MANUELLE_MS);
+                double secondes = (System.nanoTime() - debut) / 1e9;
+                String numeros = tickets.stream()
+                        .map(t -> String.valueOf(t.getPlace().getNumero()))
+                        .collect(Collectors.joining(", "));
+                ecrire(etiquette + " entre d'un bloc -> places [" + numeros + "]"
+                        + (secondes > 0.1 ? String.format(" (après %.1f s)", secondes) : ""));
+            } catch (ParkingPleinException | IllegalStateException e) {
+                ecrire(etiquette + " refusé : " + e.getMessage());
+                SwingUtilities.invokeLater(() -> erreur(etiquette + " : " + e.getMessage()));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                enAttente.removeAll(groupe);
+            }
+        });
+    }
+
+    /** Lance deux conférences en même temps sans deadlock grâce à entrerGroupeAvecTryLock. */
+    private void lancerDemoDeuxConferences() {
+        long nbPlacesVoiture = parking.getPlaces().stream()
+                .filter(p -> p.getType() == TypeVehicule.VOITURE)
+                .count();
+        int taille = (int) Math.min(4, nbPlacesVoiture);
+        if (taille < 2) {
+            erreur("Ajoutez au moins 2 places VOITURE pour lancer la démo des conférences.");
+            return;
+        }
+
+        int lot = sequenceGroupe.getAndIncrement();
+        String nomA = "CONF-A" + lot;
+        String nomB = "CONF-B" + lot;
+        List<Vehicule> flotteA = creerFlotteGroupe(nomA, TypeVehicule.VOITURE, taille);
+        List<Vehicule> flotteB = creerFlotteGroupe(nomB, TypeVehicule.VOITURE, taille);
+
+        boutonDemoConferences.setEnabled(false);
+        ecrire("--- Démo : " + nomA + " et " + nomB
+                + " demandent chacune " + taille + " places VOITURE ---");
+
+        // Top départ simultané pour les 2 threads + attente de leur fin commune
+        CountDownLatch departSimultane = new CountDownLatch(1);
+        CountDownLatch terminees = new CountDownLatch(2);
+
+        Runnable tacheA = () -> executerConferenceVisuelle(nomA, flotteA, departSimultane, terminees);
+        Runnable tacheB = () -> executerConferenceVisuelle(nomB, flotteB, departSimultane, terminees);
+
+        pool.execute(() -> {
+            pool.execute(tacheA);
+            pool.execute(tacheB);
+            departSimultane.countDown();
+            try {
+                terminees.await();
+                ecrire("--- Fin démo Conférences : 0 interblocage ! ---");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                SwingUtilities.invokeLater(() -> boutonDemoConferences.setEnabled(true));
+            }
+        });
+    }
+
+    private void executerConferenceVisuelle(String nom,
+                                            List<Vehicule> flotte,
+                                            CountDownLatch departSimultane,
+                                            CountDownLatch terminees) {
+        try {
+            departSimultane.await();
+            long debut = System.nanoTime();
+            enAttente.addAll(flotte);
+            List<Ticket> tickets;
+            try {
+                tickets = parking.entrerGroupeAvecTryLock(nom, flotte, ATTENTE_SIMULATION_MS);
+            } finally {
+                enAttente.removeAll(flotte);
+            }
+
+            double attente = (System.nanoTime() - debut) / 1e9;
+            String numeros = tickets.stream()
+                    .map(t -> String.valueOf(t.getPlace().getNumero()))
+                    .collect(Collectors.joining(", "));
+            ecrire(nom + " obtient ses " + tickets.size() + " places : [" + numeros + "]"
+                    + (attente > 0.1 ? String.format(" (après %.1f s sans bloquer)", attente) : ""));
+
+            Thread.sleep(3500); // durée visuelle de la conférence sur la grille
+
+            double total = parking.sortirGroupe(flotte);
+            ecrire(nom + " termine et libère ses " + flotte.size() + " places | Payé : " + total + " DH");
+        } catch (ParkingException e) {
+            ecrire(nom + " non servi : " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            terminees.countDown();
+        }
+    }
+
+    private List<Vehicule> creerFlotteGroupe(String prefixe, TypeVehicule type, int taille) {
+        List<Vehicule> liste = new ArrayList<>(taille);
+        for (int i = 1; i <= taille; i++) {
+            liste.add(creerVehicule(type, prefixe + "-" + i));
+        }
+        return liste;
+    }
+
     private void sortieManuelle(Place place) {
         Vehicule v = place.getVehicule();
         if (v == null) {
@@ -303,7 +479,7 @@ public class FenetreParking extends JFrame {
         }
     }
 
-    /** Les véhicules arrivent un par un, restent garés 2 à 5 secondes, puis sortent. */
+    /** Fait arriver les véhicules toutes les 250 ms, puis attend leur sortie avec un CountDownLatch. */
     private void lancerSimulation() {
         List<Vehicule> flotte = simulation.genererFlotte((Integer) nbVehicules.getValue());
         boutonSimulation.setEnabled(false);
@@ -363,9 +539,9 @@ public class FenetreParking extends JFrame {
         }
     }
 
-    // ---- Mise à jour de l'écran ----
+    // === 3. Mise à jour de l'affichage (toujours sur l'EDT) ===
 
-    /** Relit le parking et met l'écran à jour. Toujours appelée dans le thread de Swing. */
+    /** Relit le parking et met la grille, les compteurs Streams et la file d'attente à jour. */
     private void actualiser() {
         List<Place> places = parking.getPlaces();
         for (int i = panneaux.size(); i < places.size(); i++) { // nouvelles places
@@ -398,7 +574,7 @@ public class FenetreParking extends JFrame {
         fileAttente.setText(file.isEmpty() ? "Personne n'attend." : "<html>" + texte + "</html>");
     }
 
-    /** Ajoute une ligne au journal, depuis n'importe quel thread. */
+    /** Ajoute une ligne horodatée au journal depuis n'importe quel thread (via invokeLater). */
     private void ecrire(String message) {
         String ligne = LocalTime.now().format(HEURE) + "  " + message + "\n";
         SwingUtilities.invokeLater(() -> {
@@ -411,19 +587,8 @@ public class FenetreParking extends JFrame {
         JOptionPane.showMessageDialog(this, message, "Attention", JOptionPane.WARNING_MESSAGE);
     }
 
+    /** Permet aussi de lancer la fenêtre directement depuis cette classe. */
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            try {
-                // Même apparence sur Mac et Windows
-                UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
-            } catch (Exception e) {
-                System.out.println("Apparence par défaut utilisée");
-            }
-            Parking parking = new Parking("Parking Intelligent EMSI");
-            parking.ajouterPlaces(TypeVehicule.MOTO, 2);
-            parking.ajouterPlaces(TypeVehicule.VOITURE, 5);
-            parking.ajouterPlaces(TypeVehicule.CAMION, 1);
-            new FenetreParking(parking).setVisible(true);
-        });
+        Main.main(args);
     }
 }

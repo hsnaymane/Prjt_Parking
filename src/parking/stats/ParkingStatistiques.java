@@ -13,12 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/**
- * Statistiques du parking, calculées uniquement avec l'API Stream (zéro boucle for/while).
- *
- * <p><b>👤 Responsable : Manar</b> (étape 3 — sur {@code main} après Nada).
- * Données sources : {@code parking.getPlaces()} et {@code parking.getTickets()}.
- */
+/** Statistiques du parking calculées uniquement avec l'API Stream (zéro boucle). */
 public class ParkingStatistiques {
 
     private final Parking parking;
@@ -27,7 +22,7 @@ public class ParkingStatistiques {
         this.parking = parking;
     }
 
-    /** Toutes les places actuellement libres. */
+    /** Toutes les places actuellement libres (filter + collect). */
     public List<Place> placesLibres() {
         return parking.getPlaces().stream()
                 .filter(p -> p.estLibre())
@@ -44,7 +39,7 @@ public class ParkingStatistiques {
                 ));
     }
 
-    /** Somme des montants des tickets clôturés. */
+    /** Somme des montants des tickets clôturés (filter + mapToDouble + sum). */
     public double recetteTotale() {
         return parking.getTickets().stream()
                 .filter(t -> !t.estEnCours())
@@ -62,7 +57,7 @@ public class ParkingStatistiques {
                 ));
     }
 
-    /** Véhicules actuellement garés d'un type donné. */
+    /** Véhicules actuellement garés d'un type donné (filter + map + filter). */
     public List<Vehicule> vehiculesParType(TypeVehicule type) {
         return parking.getTickets().stream()
                 .filter(t -> t.estEnCours())
@@ -71,7 +66,7 @@ public class ParkingStatistiques {
                 .collect(Collectors.toList());
     }
 
-    /** Véhicules actuellement garés depuis plus longtemps que {@code duree}. */
+    /** Véhicules actuellement garés depuis plus longtemps que la durée donnée. */
     public List<Vehicule> vehiculesGaresDepuisPlusDe(Duration duree) {
         return parking.getTickets().stream()
                 .filter(t -> t.estEnCours())

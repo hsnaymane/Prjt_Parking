@@ -15,10 +15,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 
-/**
- * Dessine UNE place de parking vue du dessus :
- * voyant vert = libre, voyant rouge + véhicule = occupée.
- */
+/** Dessine une place de parking vue du dessus (vert = libre, rouge = occupée). */
 public class PlacePanel extends JPanel {
 
     private static final Color BITUME = new Color(58, 63, 71);
@@ -41,7 +38,7 @@ public class PlacePanel extends JPanel {
         return place;
     }
 
-    /** Relit la place et redessine seulement si quelque chose a changé. */
+    /** Relit la place et redessine seulement si le véhicule a changé. */
     public final void actualiser() {
         Vehicule actuel = place.getVehicule();
         if (actuel != affiche) {
@@ -52,6 +49,7 @@ public class PlacePanel extends JPanel {
         setToolTipText(affiche == null ? "Place libre" : "Cliquer pour faire sortir " + affiche.getImmatriculation());
     }
 
+    /** Dessine le fond bitumé, la signalisation et le véhicule (s'il y en a un) avec Graphics2D. */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -90,7 +88,7 @@ public class PlacePanel extends JPanel {
         g2.dispose();
     }
 
-    /** Dessine un véhicule centré sur x, qui commence en haut à y. */
+    /** Dessine un véhicule vu du dessus selon son type (polymorphisme visuel). */
     private void dessinerVehicule(Graphics2D g2, TypeVehicule type, int x, int y, int hauteur) {
         switch (type) {
             case MOTO:

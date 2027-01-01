@@ -2,10 +2,7 @@ package parking.model;
 
 import java.util.Objects;
 
-/**
- * Classe abstraite représentant un véhicule.
- * Deux véhicules sont égaux s'ils ont la même immatriculation.
- */
+/** Classe abstraite représentant un véhicule (identifié par son immatriculation). */
 public abstract class Vehicule {
 
     private final String immatriculation;

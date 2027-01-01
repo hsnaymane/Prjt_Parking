@@ -4,17 +4,17 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Ticket délivré à l'entrée d'un véhicule, clôturé à sa sortie.
- */
+/** Ticket créé à l'entrée d'un véhicule et clôturé à sa sortie. */
 public class Ticket {
 
+    // AtomicInteger : génère des identifiants uniques sans risque de conflit entre threads
     private static final AtomicInteger COMPTEUR = new AtomicInteger(0);
 
     private final int id;
     private final Vehicule vehicule;
     private final Place place;
     private final LocalDateTime heureEntree;
+    // volatile : visibilité immédiate pour les lectures par les Streams et l'interface
     private volatile LocalDateTime heureSortie; // null tant que le véhicule est dans le parking
     private volatile double montant;
 

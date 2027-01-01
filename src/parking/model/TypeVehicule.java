@@ -1,8 +1,6 @@
 package parking.model;
 
-/**
- * Types de véhicules acceptés par le parking, avec leur tarif horaire.
- */
+/** Types de véhicules acceptés par le parking avec leur tarif horaire. */
 public enum TypeVehicule {
     MOTO(5.0),
     VOITURE(10.0),
@@ -14,7 +12,7 @@ public enum TypeVehicule {
         this.tarifHoraire = tarifHoraire;
     }
 
-    /** @return le tarif en DH par heure */
+    /** Retourne le tarif en DH par heure. */
     public double getTarifHoraire() {
         return tarifHoraire;
     }
