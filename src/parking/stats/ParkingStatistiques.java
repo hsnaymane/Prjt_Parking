@@ -1,3 +1,4 @@
+
 package parking.stats;
 
 import parking.model.Place;
@@ -13,7 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/** Statistiques du parking calculées uniquement avec l'API Stream (zéro boucle). */
+/** Classe qui permet de calculer les statistiques du parking avec l'API Stream. */
 public class ParkingStatistiques {
 
     private final Parking parking;
@@ -22,14 +23,14 @@ public class ParkingStatistiques {
         this.parking = parking;
     }
 
-    /** Toutes les places actuellement libres (filter + collect). */
+    // Retourne la liste de toutes les places libres
     public List<Place> placesLibres() {
         return parking.getPlaces().stream()
                 .filter(p -> p.estLibre())
                 .collect(Collectors.toList());
     }
 
-    /** Nombre de places libres par type (Collectors.groupingBy + Collectors.counting). */
+    // Compte les places libres pour chaque type de véhicule
     public Map<TypeVehicule, Long> placesLibresParType() {
         return parking.getPlaces().stream()
                 .filter(p -> p.estLibre())
@@ -39,7 +40,7 @@ public class ParkingStatistiques {
                 ));
     }
 
-    /** Somme des montants des tickets clôturés (filter + mapToDouble + sum). */
+    // Calcule la recette totale des tickets clôturés
     public double recetteTotale() {
         return parking.getTickets().stream()
                 .filter(t -> !t.estEnCours())
@@ -47,7 +48,7 @@ public class ParkingStatistiques {
                 .sum();
     }
 
-    /** Recette par type de véhicule (Collectors.groupingBy + Collectors.summingDouble). */
+    // Calcule la recette totale pour chaque type de véhicule
     public Map<TypeVehicule, Double> recetteParType() {
         return parking.getTickets().stream()
                 .filter(t -> !t.estEnCours())
@@ -57,7 +58,7 @@ public class ParkingStatistiques {
                 ));
     }
 
-    /** Véhicules actuellement garés d'un type donné (filter + map + filter). */
+    // Retourne les véhicules actuellement garés selon leur type
     public List<Vehicule> vehiculesParType(TypeVehicule type) {
         return parking.getTickets().stream()
                 .filter(t -> t.estEnCours())
@@ -66,7 +67,7 @@ public class ParkingStatistiques {
                 .collect(Collectors.toList());
     }
 
-    /** Véhicules actuellement garés depuis plus longtemps que la durée donnée. */
+    // Retourne les véhicules garés depuis plus longtemps que la durée indiquée
     public List<Vehicule> vehiculesGaresDepuisPlusDe(Duration duree) {
         return parking.getTickets().stream()
                 .filter(t -> t.estEnCours())
@@ -75,30 +76,36 @@ public class ParkingStatistiques {
                 .collect(Collectors.toList());
     }
 
-    /** Ticket ayant la plus longue durée de stationnement (max + Comparator.comparing). */
+    // Recherche le ticket ayant la plus longue durée de stationnement
     public Optional<Ticket> stationnementLePlusLong() {
         return parking.getTickets().stream()
                 .max(Comparator.comparing(t -> t.getDuree()));
     }
 
-    /** Pourcentage de places occupées (0.0 à 100.0 ; retourne 0.0 si aucune place). */
+    // Calcule le pourcentage de places occupées
     public double tauxOccupation() {
         List<Place> places = parking.getPlaces();
         int total = places.size();
+
+        // Si le parking ne contient aucune place, on retourne 0
         if (total == 0) {
             return 0.0;
         }
+
+        // On compte le nombre de places occupées
         long occupees = places.stream()
                 .filter(p -> !p.estLibre())
                 .count();
+
         return (occupees * 100.0) / total;
     }
 
-    /** Affiche toutes les statistiques dans la console. */
+    // Affiche les différentes statistiques du parking dans la console
     public void afficherStatistiques() {
         System.out.println("===== Statistiques =====");
         System.out.println("Places libres : " + placesLibres().size());
 
+        // Affiche le nombre de places libres pour chaque type
         placesLibresParType().forEach((type, nb) -> {
             System.out.println("  " + type + " : " + nb);
         });
@@ -106,10 +113,12 @@ public class ParkingStatistiques {
         System.out.println(String.format("Taux d'occupation : %.1f %%", tauxOccupation()));
         System.out.println("Recette totale : " + recetteTotale() + " DH");
 
+        // Affiche la recette pour chaque type de véhicule
         recetteParType().forEach((type, montant) -> {
             System.out.println("  " + type + " : " + montant + " DH");
         });
 
+        // Affiche le ticket ayant la plus longue durée de stationnement, s'il existe
         stationnementLePlusLong().ifPresent(t ->
                 System.out.println("Stationnement le plus long : " + t));
     }

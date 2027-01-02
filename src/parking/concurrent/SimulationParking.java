@@ -1,3 +1,4 @@
+
 package parking.concurrent;
 
 import parking.model.Camion;
@@ -15,7 +16,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-/** Lance plusieurs véhicules en parallèle avec un pool de threads. */
+/**
+ * Classe qui permet de simuler plusieurs véhicules en même temps.
+ */
 public class SimulationParking {
 
     private final Parking parking;
@@ -24,38 +27,44 @@ public class SimulationParking {
         this.parking = parking;
     }
 
-    /** Exécute une VehiculeTask par véhicule avec un pool fixe et attend la fin. */
+    // Lance les véhicules en parallèle avec un nombre défini de threads
     public void lancer(List<Vehicule> vehicules, int nombreThreads) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(nombreThreads);
+
         try {
+            // On crée et on lance une tâche pour chaque véhicule
             for (Vehicule v : vehicules) {
                 pool.execute(new VehiculeTask(parking, v));
             }
         } finally {
-            // Garantie d'arrêt propre du pool même en cas d'erreur
+            // On arrête le pool proprement après l'exécution des tâches
             fermer(pool);
         }
+
         System.out.println("Fin de la simulation");
     }
 
-    /** Lance les véhicules en parallèle avec Callable/Future et retourne la recette totale. */
+    // Lance les véhicules en parallèle et calcule la recette totale
     public double lancerAvecRecette(List<Vehicule> vehicules, int nombreThreads) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(nombreThreads);
         List<Future<Double>> resultats = new ArrayList<>();
+
         try {
-            // Soumission des tâches : chaque Future représente un paiement futur
+            // On prépare et on lance une tâche pour chaque véhicule
             for (Vehicule v : vehicules) {
                 VehiculeTask task = new VehiculeTask(parking, v);
                 Callable<Double> callable = () -> task.stationner();
                 resultats.add(pool.submit(callable));
             }
 
-            // Attente des résultats et cumul des recettes
+            // On attend les résultats et on additionne les recettes
             double total = 0;
             for (Future<Double> resultat : resultats) {
                 try {
-                    total += resultat.get(); // bloquant jusqu'à la sortie du véhicule
+                    // On récupère le montant payé par chaque véhicule
+                    total += resultat.get();
                 } catch (ExecutionException e) {
+                    // On affiche un message si un véhicule n'a pas pu être stationné
                     System.out.println("Véhicule non servi : " + e.getCause());
                 }
             }
@@ -64,12 +73,15 @@ public class SimulationParking {
             fermer(pool);
         }
     }
-    
-    /** Crée un mélange de voitures, motos et camions avec des immatriculations uniques. */
+
+    // Génère une liste de véhicules avec des immatriculations différentes
     public List<Vehicule> genererFlotte(int nombre) {
         List<Vehicule> flotte = new ArrayList<>();
+
         for (int i = 1; i <= nombre; i++) {
             String immatriculation = (10000 + i) + "-A-6";
+
+            // On crée un type de véhicule différent selon la valeur de i
             if (i % 3 == 0) {
                 flotte.add(new Camion(immatriculation));
             } else if (i % 3 == 1) {
@@ -80,10 +92,12 @@ public class SimulationParking {
         }
         return flotte;
     }
-    
-    /** Refuse les nouvelles tâches puis attend proprement la fin de celles en cours. */
+
+    // Arrête le pool de threads proprement
     private void fermer(ExecutorService pool) throws InterruptedException {
         pool.shutdown();
+
+        // On attend la fin des tâches pendant une minute maximum
         if (!pool.awaitTermination(1, TimeUnit.MINUTES)) {
             System.out.println("Délai dépassé : arrêt forcé du pool");
             pool.shutdownNow();

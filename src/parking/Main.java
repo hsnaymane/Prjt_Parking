@@ -7,11 +7,10 @@ import parking.service.Parking;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
-/** Point d'entrée de l'application : lance directement l'interface graphique. */
 public class Main {
 
     public static void main(String[] args) {
-        // Swing doit toujours être créé et manipulé dans son thread dédié (EDT)
+        // On lance l'interface graphique dans le thread réservé à Swing
         SwingUtilities.invokeLater(() -> {
             // 1. Applique le thème visuel Nimbus (rendu uniforme sur Windows et Mac)
             try {
